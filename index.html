@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#2f6fde" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Extraescolares</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Acceso -->
+  <section id="auth" class="auth hidden">
+    <div class="auth-logo">⚽🎭🤖</div>
+    <h1>Extraescolares</h1>
+    <p class="muted">Sesiones, lista y avisos entre monitores y familias</p>
+    <form id="auth-form" class="card">
+      <label>Email<input type="email" id="auth-email" required autocomplete="email" inputmode="email" /></label>
+      <label>Contraseña<input type="password" id="auth-pass" required minlength="6" autocomplete="current-password" /></label>
+      <button type="submit" class="btn primary block">Entrar</button>
+      <button type="button" id="btn-signup" class="btn ghost block">Crear cuenta</button>
+      <p id="auth-msg" class="msg"></p>
+    </form>
+  </section>
+
+  <!-- Cuenta sin perfil -->
+  <section id="sin-perfil" class="auth hidden">
+    <h1>Cuenta sin perfil</h1>
+    <p class="muted">Tu email <b id="sp-email"></b> no está dado de alta como monitor/a ni como familia. Pide al centro que te registre con este email.</p>
+    <button id="sp-salir" class="btn ghost">Salir</button>
+  </section>
+
+  <!-- App -->
+  <div id="app" class="app hidden">
+    <header class="topbar">
+      <button id="btn-atras" class="icon-btn hidden" aria-label="Atrás">‹</button>
+      <div class="topbar-text">
+        <h1 id="titulo"></h1>
+        <p id="subtitulo"></p>
+      </div>
+      <button id="btn-salir" class="icon-btn" aria-label="Salir" title="Salir">⎋</button>
+    </header>
+    <main id="main"></main>
+    <nav id="tabs" class="tabs"></nav>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
