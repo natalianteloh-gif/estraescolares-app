@@ -1,0 +1,363 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2761
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\paperw11900\paperh16840\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx566\tx1133\tx1700\tx2267\tx2834\tx3401\tx3968\tx4535\tx5102\tx5669\tx6236\tx6803\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 \{\
+  "entidades": [\
+    \{\
+      "id": "emx6dzjaghpj",\
+      "nombre": "AVISO",\
+      "atributos": [\
+        "fecha y hora",\
+        "dni monitor/a",\
+        "asunto"\
+      ],\
+      "clave": [\
+        "fecha y hora",\
+        "dni monitor/a"\
+      ],\
+      "foranea": [],\
+      "x": 280,\
+      "y": 65\
+    \},\
+    \{\
+      "id": "emx6dzjqoxi2",\
+      "nombre": "MONITOR/A",\
+      "atributos": [\
+        "nombre",\
+        "n\'ba tel\'e9fono",\
+        "DNI",\
+        "horario",\
+        "email"\
+      ],\
+      "clave": [\
+        "DNI"\
+      ],\
+      "foranea": [],\
+      "x": 84,\
+      "y": 246\
+    \},\
+    \{\
+      "id": "emx6dzk5cvl8",\
+      "nombre": "EJERCICIO/TAREA",\
+      "atributos": [\
+        "nombre",\
+        "duraci\'f3n",\
+        "nivel de dificultad",\
+        "material",\
+        "descripci\'f3n",\
+        "actividad",\
+        "fecha",\
+        "hora"\
+      ],\
+      "clave": [\
+        "actividad",\
+        "fecha",\
+        "hora"\
+      ],\
+      "foranea": [],\
+      "x": 123,\
+      "y": 492\
+    \},\
+    \{\
+      "id": "emx6fy885onn",\
+      "nombre": "TUTOR LEGAL",\
+      "atributos": [\
+        "Nombre",\
+        "DNI",\
+        "N\'ba tel\'e9fono",\
+        "Email"\
+      ],\
+      "clave": [\
+        "DNI"\
+      ],\
+      "foranea": [],\
+      "x": 695,\
+      "y": 65,\
+      "ab": \{\
+        "dx": 18,\
+        "dy": -13\
+      \}\
+    \},\
+    \{\
+      "id": "emx6fydp2ot5",\
+      "nombre": "ALUMNO",\
+      "atributos": [\
+        "DNI",\
+        "Fecha de nacimiento",\
+        "Curso",\
+        "N\'ba de tel\'e9fono",\
+        "Notas m\'e9dicas."\
+      ],\
+      "clave": [\
+        "DNI"\
+      ],\
+      "foranea": [],\
+      "x": 981,\
+      "y": 461,\
+      "ab": \{\
+        "dx": -22,\
+        "dy": 10\
+      \}\
+    \},\
+    \{\
+      "id": "emx6fymubjl8",\
+      "nombre": "ACTI. EXTRA",\
+      "atributos": [\
+        "nombre",\
+        "horario",\
+        "lugar"\
+      ],\
+      "clave": [],\
+      "foranea": [],\
+      "x": 537,\
+      "y": 369,\
+      "ab": \{\
+        "dx": 29,\
+        "dy": -11\
+      \}\
+    \},\
+    \{\
+      "id": "emx6fzg4q2xu",\
+      "nombre": "SESI\'d3N",\
+      "atributos": [\
+        "Actividad",\
+        "Fecha",\
+        "Hora",\
+        "R.Gr\'e1fica"\
+      ],\
+      "clave": [\
+        "Actividad",\
+        "Fecha",\
+        "Hora"\
+      ],\
+      "foranea": [],\
+      "x": 573,\
+      "y": 666\
+    \}\
+  ],\
+  "correspondencias": [\
+    \{\
+      "id": "rmx6fzoic5il",\
+      "nombre": "recibe",\
+      "atributos": [\
+        "Fecha y hora",\
+        "DNI tutor legal",\
+        "DNI monitor/a",\
+        "Estado le\'eddo/no le\'eddo"\
+      ],\
+      "clave": [\
+        "Fecha y hora",\
+        "DNI tutor legal",\
+        "DNI monitor/a"\
+      ],\
+      "foranea": [],\
+      "x": 503,\
+      "y": 65,\
+      "conexiones": [\
+        \{\
+          "entidad": "emx6dzjaghpj",\
+          "cardinalidad": "M",\
+          "obligatoria": true,\
+          "ruta": \{\
+            "pr": "l",\
+            "pe": "r",\
+            "pos": 195\
+          \}\
+        \},\
+        \{\
+          "entidad": "emx6fy885onn",\
+          "cardinalidad": "N",\
+          "obligatoria": true,\
+          "ruta": \{\
+            "pr": "r",\
+            "pe": "l",\
+            "pos": 403\
+          \}\
+        \}\
+      ]\
+    \},\
+    \{\
+      "id": "rmx6g07ryj8i",\
+      "nombre": "tiene",\
+      "atributos": [\
+        "DNI tutor legal",\
+        "DNI alumnos"\
+      ],\
+      "clave": [\
+        "DNI tutor legal",\
+        "DNI alumnos"\
+      ],\
+      "foranea": [],\
+      "x": 965,\
+      "y": 65,\
+      "conexiones": [\
+        \{\
+          "entidad": "emx6fy885onn",\
+          "cardinalidad": "N",\
+          "obligatoria": true\
+        \},\
+        \{\
+          "entidad": "emx6fydp2ot5",\
+          "cardinalidad": "M",\
+          "obligatoria": true\
+        \}\
+      ]\
+    \},\
+    \{\
+      "id": "rmx6g0j5bqgm",\
+      "nombre": "env\'eda",\
+      "atributos": [],\
+      "clave": [],\
+      "foranea": [],\
+      "x": 85,\
+      "y": 65,\
+      "conexiones": [\
+        \{\
+          "entidad": "emx6dzjaghpj",\
+          "cardinalidad": "N",\
+          "obligatoria": true\
+        \},\
+        \{\
+          "entidad": "emx6dzjqoxi2",\
+          "cardinalidad": "1",\
+          "obligatoria": false\
+        \}\
+      ]\
+    \},\
+    \{\
+      "id": "rmx6g0toet5g",\
+      "nombre": "incluye",\
+      "atributos": [],\
+      "clave": [],\
+      "foranea": [],\
+      "x": 317,\
+      "y": 666,\
+      "conexiones": [\
+        \{\
+          "entidad": "emx6dzk5cvl8",\
+          "cardinalidad": "N",\
+          "obligatoria": true\
+        \},\
+        \{\
+          "entidad": "emx6fzg4q2xu",\
+          "cardinalidad": "1",\
+          "obligatoria": true\
+        \}\
+      ]\
+    \},\
+    \{\
+      "id": "rmx6g12qp8cn",\
+      "nombre": "tiene",\
+      "atributos": [],\
+      "clave": [],\
+      "foranea": [],\
+      "x": 635,\
+      "y": 472,\
+      "conexiones": [\
+        \{\
+          "entidad": "emx6fymubjl8",\
+          "cardinalidad": "1",\
+          "obligatoria": true\
+        \},\
+        \{\
+          "entidad": "emx6fzg4q2xu",\
+          "cardinalidad": "N",\
+          "obligatoria": true\
+        \}\
+      ]\
+    \},\
+    \{\
+      "id": "rmx6g1bsfoji",\
+      "nombre": "se inscribe",\
+      "atributos": [\
+        "dni alumno",\
+        "actividad extraescolar"\
+      ],\
+      "clave": [\
+        "dni alumno",\
+        "actividad extraescolar"\
+      ],\
+      "foranea": [],\
+      "x": 710,\
+      "y": 245,\
+      "conexiones": [\
+        \{\
+          "entidad": "emx6fymubjl8",\
+          "cardinalidad": "N",\
+          "obligatoria": true\
+        \},\
+        \{\
+          "entidad": "emx6fydp2ot5",\
+          "cardinalidad": "M",\
+          "obligatoria": true\
+        \}\
+      ]\
+    \},\
+    \{\
+      "id": "rmx6gh6drb27",\
+      "nombre": "imparte",\
+      "atributos": [\
+        "dni monitor",\
+        "actividad extraescolar"\
+      ],\
+      "clave": [\
+        "dni monitor",\
+        "actividad extraescolar"\
+      ],\
+      "foranea": [],\
+      "x": 287,\
+      "y": 369,\
+      "conexiones": [\
+        \{\
+          "entidad": "emx6dzjqoxi2",\
+          "cardinalidad": "M",\
+          "obligatoria": true\
+        \},\
+        \{\
+          "entidad": "emx6fymubjl8",\
+          "cardinalidad": "N",\
+          "obligatoria": true\
+        \}\
+      ]\
+    \},\
+    \{\
+      "id": "rmx6hsn7dz8d",\
+      "nombre": "asiste",\
+      "atributos": [\
+        "DNI alumno",\
+        "Actividad",\
+        "Fecha",\
+        "Hora",\
+        "Asistencia prevista",\
+        "Motivo previo (padres)",\
+        "Asistencia real",\
+        "Justificaci\'f3n de la falta (monitor)"\
+      ],\
+      "clave": [\
+        "DNI alumno",\
+        "Actividad",\
+        "Fecha",\
+        "Hora"\
+      ],\
+      "foranea": [],\
+      "x": 980,\
+      "y": 666,\
+      "conexiones": [\
+        \{\
+          "entidad": "emx6fzg4q2xu",\
+          "cardinalidad": "M",\
+          "obligatoria": false\
+        \},\
+        \{\
+          "entidad": "emx6fydp2ot5",\
+          "cardinalidad": "N",\
+          "obligatoria": false\
+        \}\
+      ]\
+    \}\
+  ]\
+\}}
