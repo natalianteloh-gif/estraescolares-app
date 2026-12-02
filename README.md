@@ -65,3 +65,6 @@ supabase/migrations/   SQL: tablas, permisos y datos de ejemplo
 ```
 
 No necesita compilación: son ficheros HTML, CSS y JavaScript que Vercel sirve tal cual.
+
+---
+Última actualización: 2 de diciembre de 2026.
