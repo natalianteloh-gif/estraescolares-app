@@ -26,12 +26,19 @@ async function misActividades(ctx) {
   return acts;
 }
 
-function itemSesion(s, extra = "", titulo = s.actividad) {
+function itemSesion(s, extra = "", titulo = s.actividad, derecha = `<span class="chev">›</span>`, atenuar = true) {
   const lugar = s.actividad_extra?.lugar;
-  return `<div class="item click ${s.fecha < hoyISO() ? "pasado" : ""}" data-sesion='${esc(JSON.stringify({ actividad: s.actividad, fecha: s.fecha, hora: s.hora }))}'>
+  return `<div class="item click ${atenuar && s.fecha < hoyISO() ? "pasado" : ""}" data-sesion='${esc(JSON.stringify({ actividad: s.actividad, fecha: s.fecha, hora: s.hora }))}'>
     <div class="hora">${hora(s.hora)}</div>
     <div class="main"><div class="t">${esc(titulo)}</div>${lugar ? `<div class="s">${esc(lugar)}</div>` : ""}${extra}</div>
-    <span class="chev">›</span></div>`;
+    ${derecha}</div>`;
+}
+
+// Recuadro con el número de alumnos: asistieron (lista pasada) o previstos (lista sin pasar)
+function cuentaAlumnos(c) {
+  return c.pasada
+    ? `<div class="cuenta ok"><b>${c.presentes}/${c.total}</b><small>asistieron</small></div>`
+    : `<div class="cuenta"><b>${c.previstos}/${c.total}</b><small>previstos</small></div>`;
 }
 function enlazarSesiones(root, ctx) {
   $$("[data-sesion]", root).forEach((el) => el.addEventListener("click", () => ctx.ir("lista", JSON.parse(el.dataset.sesion))));
@@ -45,35 +52,57 @@ async function agenda(main, _p, ctx) {
   const acts = await misActividades(ctx);
   const hoy = hoyISO(), hace7 = sumarDias(hoy, -7);
 
-  const [ses, asis] = await Promise.all([
+  const [ses, asis, ins] = await Promise.all([
     supabase.from("sesion").select("actividad, fecha, hora, actividad_extra(lugar)").in("actividad", acts)
       .gte("fecha", hace7).order("fecha").order("hora").limit(60),
     supabase.from("asistencia").select("actividad, fecha, hora, asistencia_prevista, asistencia_real")
       .in("actividad", acts).gte("fecha", hace7),
+    supabase.from("inscripcion").select("actividad").in("actividad", acts),
   ]);
   if (ses.error) throw ses.error;
+  if (ins.error) throw ins.error;
 
-  const faltas = {}, pasada = new Set();
+  // Inscritos por actividad
+  const inscritos = {};
+  for (const i of ins.data) inscritos[i.actividad] = (inscritos[i.actividad] || 0) + 1;
+
+  // Recuento por sesión: avisos de falta, alumnos con lista pasada y presentes
+  const faltas = {}, pasada = new Set(), listados = {}, presentes = {};
   for (const a of asis.data || []) {
     const k = claveSesion(a);
     if (a.asistencia_prevista === false) faltas[k] = (faltas[k] || 0) + 1;
-    if (a.asistencia_real !== null) pasada.add(k);
+    if (a.asistencia_real !== null) {
+      pasada.add(k);
+      listados[k] = (listados[k] || 0) + 1;
+      if (a.asistencia_real) presentes[k] = (presentes[k] || 0) + 1;
+    }
   }
+  const cuenta = (s) => {
+    const k = claveSesion(s), total = inscritos[s.actividad] || 0;
+    return pasada.has(k)
+      ? { pasada: true, presentes: presentes[k] || 0, total: listados[k] }
+      : { pasada: false, previstos: Math.max(total - (faltas[k] || 0), 0), total };
+  };
 
   const pendientes = ses.data.filter((s) => s.fecha < hoy && !pasada.has(claveSesion(s)));
+  const ultimas = ses.data.filter((s) => s.fecha < hoy && pasada.has(claveSesion(s)));
   const proximas = ses.data.filter((s) => s.fecha >= hoy).slice(0, 25);
 
   const chips = (s) => {
     const k = claveSesion(s), c = [];
     if (pasada.has(k)) c.push(`<span class="chip ok">✓ Lista pasada</span>`);
-    if (faltas[k]) c.push(`<span class="chip warn">${faltas[k]} aviso${faltas[k] > 1 ? "s" : ""} de falta</span>`);
+    if (faltas[k] && !pasada.has(k)) c.push(`<span class="chip warn">${faltas[k]} aviso${faltas[k] > 1 ? "s" : ""} de falta</span>`);
     return c.length ? `<div class="chips" style="margin-top:.35rem">${c.join("")}</div>` : "";
   };
 
   let html = "";
   if (pendientes.length) {
     html += `<div class="seccion" style="color:var(--bad)">Listas sin pasar</div>
-      <div class="lista">${pendientes.map((s) => itemSesion(s, `<div class="s">${fechaCorta(s.fecha)}</div>`)).join("")}</div>`;
+      <div class="lista">${pendientes.map((s) => itemSesion(s, `<div class="s">${fechaCorta(s.fecha)}</div>`, s.actividad, cuentaAlumnos(cuenta(s)))).join("")}</div>`;
+  }
+  if (ultimas.length) {
+    html += `<div class="seccion" style="color:var(--ok)">Últimos días</div>
+      <div class="lista">${ultimas.map((s) => itemSesion(s, chips(s), `${s.actividad} · ${fechaCorta(s.fecha)}`, cuentaAlumnos(cuenta(s)), false)).join("")}</div>`;
   }
   if (!proximas.length) html += vacio("No hay sesiones próximas. Créalas en Actividades.");
   let fechaActual = "";
@@ -85,7 +114,7 @@ async function agenda(main, _p, ctx) {
       html += `<div class="seccion ${esHoy(s.fecha) ? "hoy" : ""}">${esHoy(s.fecha) ? "Hoy · " : ""}${fechaLarga(s.fecha)}</div><div class="lista">`;
       abierto = true;
     }
-    html += itemSesion(s, chips(s));
+    html += itemSesion(s, chips(s), s.actividad, cuentaAlumnos(cuenta(s)));
   }
   if (abierto) html += `</div>`;
   main.innerHTML = html;
