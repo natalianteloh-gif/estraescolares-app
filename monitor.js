@@ -34,6 +34,18 @@ function itemSesion(s, extra = "", titulo = s.actividad, derecha = `<span class=
     ${derecha}</div>`;
 }
 
+// Objetivos de una sesión (texto con un objetivo por línea)
+const separarObjetivos = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
+function lineaObjetivos(s) {
+  const o = separarObjetivos(s.objetivos);
+  return o.length ? `<div class="obj">🎯 ${o.map(esc).join(" · ")}</div>` : `<div class="s">Sin objetivos todavía</div>`;
+}
+function listaObjetivos(t) {
+  const o = separarObjetivos(t);
+  return o.length ? `<ul class="obj-lista">${o.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
+                  : `<p class="muted" style="margin:0">Sin objetivos todavía. Pulsa «Editar» para añadirlos.</p>`;
+}
+
 // Recuadro con el número de alumnos: asistieron (lista pasada) o previstos (lista sin pasar)
 function cuentaAlumnos(c) {
   return c.pasada
@@ -128,12 +140,14 @@ async function lista(main, s, ctx) {
   ctx.titulo(`${s.actividad} · ${hora(s.hora)}`, fechaLarga(s.fecha));
   const filtro = (q) => q.eq("actividad", s.actividad).eq("fecha", s.fecha).eq("hora", s.hora);
 
-  const [ins, asis, ejs] = await Promise.all([
+  const [ins, asis, ejs, ses] = await Promise.all([
     supabase.from("inscripcion").select("dni_alumno, alumno(nombre, notas_medicas)").eq("actividad", s.actividad),
     filtro(supabase.from("asistencia").select("*")),
     filtro(supabase.from("ejercicio").select("*")).order("nombre"),
+    filtro(supabase.from("sesion").select("objetivos")).maybeSingle(),
   ]);
   if (ins.error) throw ins.error;
+  const objetivos = ses.data?.objetivos || "";
 
   const previa = Object.fromEntries((asis.data || []).map((a) => [a.dni_alumno, a]));
   const alumnos = ins.data.map((i) => ({ dni: i.dni_alumno, ...i.alumno })).sort((a, b) => a.nombre.localeCompare(b.nombre));
@@ -151,6 +165,14 @@ async function lista(main, s, ctx) {
   };
 
   main.innerHTML = `
+    <div class="card obj-card">
+      <h2>🎯 Objetivos <button id="obj-editar" class="btn small soft">Editar</button></h2>
+      <div id="obj-ver">${listaObjetivos(objetivos)}</div>
+      <form id="obj-form" class="form hidden">
+        <textarea name="objetivos" rows="3" placeholder="Uno por línea">${esc(objetivos)}</textarea>
+        <div class="fila"><button type="button" id="obj-cancelar" class="btn ghost">Cancelar</button><button class="btn primary">Guardar</button></div>
+      </form>
+    </div>
     <div class="resumen">
       <div class="card"><b id="res-pres">0</b><span>Presentes</span></div>
       <div class="card"><b id="res-aus">0</b><span>Ausentes</span></div>
@@ -214,6 +236,23 @@ async function lista(main, s, ctx) {
     ctx.recargar();
   });
 
+  // Objetivos de la sesión: ver / editar
+  const modoEdicion = (on) => {
+    $("#obj-ver").classList.toggle("hidden", on);
+    $("#obj-form").classList.toggle("hidden", !on);
+    $("#obj-editar").classList.toggle("hidden", on);
+  };
+  $("#obj-editar").addEventListener("click", () => { modoEdicion(true); $("#obj-form textarea").focus(); });
+  $("#obj-cancelar").addEventListener("click", () => modoEdicion(false));
+  $("#obj-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const texto = e.target.elements.objetivos.value.trim() || null;
+    const { error } = await filtro(supabase.from("sesion").update({ objetivos: texto }));
+    if (error) return toast(errorTexto(error), "error");
+    toast("Objetivos guardados ✓");
+    ctx.recargar();
+  });
+
   $("#form-ej").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
@@ -261,7 +300,7 @@ async function sesiones(main, _p, ctx) {
 async function actividad(main, { actividad: act }, ctx) {
   const [info, ses, ins] = await Promise.all([
     supabase.from("actividad_extra").select("*").eq("nombre", act).single(),
-    supabase.from("sesion").select("actividad, fecha, hora").eq("actividad", act).order("fecha").order("hora"),
+    supabase.from("sesion").select("actividad, fecha, hora, objetivos").eq("actividad", act).order("fecha").order("hora"),
     supabase.from("inscripcion").select("alumno(nombre)").eq("actividad", act),
   ]);
   if (info.error) throw info.error;
@@ -277,12 +316,13 @@ async function actividad(main, { actividad: act }, ctx) {
         <div class="fila"><label>Fecha<input name="fecha" type="date" required value="${hoy}" /></label>
           <label>Hora<input name="hora" type="time" required value="${ultimaHora}" /></label></div>
         <label>Repetir cada semana<select name="semanas">${[1, 2, 4, 8, 12].map((n) => `<option value="${n}">${n === 1 ? "Solo este día" : `Durante ${n} semanas`}</option>`).join("")}</select></label>
+        <label>🎯 Objetivos de la sesión<textarea name="objetivos" rows="2" placeholder="Uno por línea. Ej.: Mejorar el pase corto"></textarea></label>
         <label>Representación gráfica (enlace, opcional)<input name="representacion_grafica" type="url" placeholder="https://…" /></label>
         <button class="btn primary block">Crear</button>
       </form></details>
     <div class="seccion">Próximas sesiones (${futuras.length})</div>
-    <div class="lista">${futuras.length ? futuras.map((s) => itemSesion(s, "", fechaLarga(s.fecha))).join("") : vacio("No hay sesiones programadas.")}</div>
-    ${pasadas.length ? `<div class="seccion">Últimas sesiones</div><div class="lista">${pasadas.map((s) => itemSesion(s, "", fechaLarga(s.fecha))).join("")}</div>` : ""}
+    <div class="lista">${futuras.length ? futuras.map((s) => itemSesion(s, lineaObjetivos(s), fechaLarga(s.fecha))).join("") : vacio("No hay sesiones programadas.")}</div>
+    ${pasadas.length ? `<div class="seccion">Últimas sesiones</div><div class="lista">${pasadas.map((s) => itemSesion(s, lineaObjetivos(s), fechaLarga(s.fecha))).join("")}</div>` : ""}
     <div class="seccion">Inscritos (${ins.data.length})</div>
     <div class="card chips">${ins.data.map((i) => `<span class="chip gris">${esc(i.alumno.nombre)}</span>`).join("") || "<span class='muted'>Nadie inscrito</span>"}</div>`;
 
@@ -291,7 +331,8 @@ async function actividad(main, { actividad: act }, ctx) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
     const filas = Array.from({ length: Number(f.semanas) }, (_, i) => ({
-      actividad: act, fecha: sumarDias(f.fecha, i * 7), hora: f.hora, representacion_grafica: f.representacion_grafica || null }));
+      actividad: act, fecha: sumarDias(f.fecha, i * 7), hora: f.hora, representacion_grafica: f.representacion_grafica || null,
+      objetivos: f.objetivos.trim() || null }));
     const { error } = await supabase.from("sesion").upsert(filas, { onConflict: "actividad,fecha,hora", ignoreDuplicates: true });
     if (error) return toast(errorTexto(error), "error");
     toast(filas.length > 1 ? `${filas.length} sesiones creadas` : "Sesión creada");
