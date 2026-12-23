@@ -26,9 +26,19 @@ async function misActividades(ctx) {
   return acts;
 }
 
+// Estado de una sesión: cancelada (manual), realizada (lista pasada) o programada
+const ESTADOS = {
+  programada: `<span class="estado e-programada">Programada</span>`,
+  realizada: `<span class="estado e-realizada">✓ Realizada</span>`,
+  cancelada: `<span class="estado e-cancelada">✗ Cancelada</span>`,
+};
+const estadoDe = (s, listaPasada = false) =>
+  s.estado === "cancelada" ? "cancelada" : (listaPasada || s.estado === "realizada") ? "realizada" : "programada";
+
 function itemSesion(s, extra = "", titulo = s.actividad, derecha = `<span class="chev">›</span>`, atenuar = true) {
   const lugar = s.actividad_extra?.lugar;
-  return `<div class="item click ${atenuar && s.fecha < hoyISO() ? "pasado" : ""}" data-sesion='${esc(JSON.stringify({ actividad: s.actividad, fecha: s.fecha, hora: s.hora }))}'>
+  const est = s._estado ? `borde-${s._estado} ${s._estado === "cancelada" ? "cancelada" : ""}` : "";
+  return `<div class="item click ${est} ${atenuar && s.fecha < hoyISO() ? "pasado" : ""}" data-sesion='${esc(JSON.stringify({ actividad: s.actividad, fecha: s.fecha, hora: s.hora }))}'>
     <div class="hora">${hora(s.hora)}</div>
     <div class="main"><div class="t">${esc(titulo)}</div>${lugar ? `<div class="s">${esc(lugar)}</div>` : ""}${extra}</div>
     ${derecha}</div>`;
@@ -65,7 +75,7 @@ async function agenda(main, _p, ctx) {
   const hoy = hoyISO(), hace7 = sumarDias(hoy, -7);
 
   const [ses, asis, ins] = await Promise.all([
-    supabase.from("sesion").select("actividad, fecha, hora, actividad_extra(lugar)").in("actividad", acts)
+    supabase.from("sesion").select("actividad, fecha, hora, estado, actividad_extra(lugar)").in("actividad", acts)
       .gte("fecha", hace7).order("fecha").order("hora").limit(60),
     supabase.from("asistencia").select("actividad, fecha, hora, asistencia_prevista, asistencia_real")
       .in("actividad", acts).gte("fecha", hace7),
@@ -96,25 +106,27 @@ async function agenda(main, _p, ctx) {
       : { pasada: false, previstos: Math.max(total - (faltas[k] || 0), 0), total };
   };
 
-  const pendientes = ses.data.filter((s) => s.fecha < hoy && !pasada.has(claveSesion(s)));
-  const ultimas = ses.data.filter((s) => s.fecha < hoy && pasada.has(claveSesion(s)));
+  for (const s of ses.data) s._estado = estadoDe(s, pasada.has(claveSesion(s)));
+  const pendientes = ses.data.filter((s) => s.fecha < hoy && s._estado === "programada");
+  const ultimas = ses.data.filter((s) => s.fecha < hoy && s._estado !== "programada");
   const proximas = ses.data.filter((s) => s.fecha >= hoy).slice(0, 25);
 
   const chips = (s) => {
-    const k = claveSesion(s), c = [];
-    if (pasada.has(k)) c.push(`<span class="chip ok">✓ Lista pasada</span>`);
-    if (faltas[k] && !pasada.has(k)) c.push(`<span class="chip warn">${faltas[k]} aviso${faltas[k] > 1 ? "s" : ""} de falta</span>`);
-    return c.length ? `<div class="chips" style="margin-top:.35rem">${c.join("")}</div>` : "";
+    const k = claveSesion(s), c = [ESTADOS[s._estado]];
+    if (faltas[k] && s._estado === "programada") c.push(`<span class="chip warn">${faltas[k]} aviso${faltas[k] > 1 ? "s" : ""} de falta</span>`);
+    return `<div class="chips" style="margin-top:.35rem">${c.join("")}</div>`;
   };
+  // Las sesiones canceladas no muestran número de alumnos
+  const derecha = (s) => s._estado === "cancelada" ? `<span class="chev">›</span>` : cuentaAlumnos(cuenta(s));
 
   let html = "";
   if (pendientes.length) {
     html += `<div class="seccion" style="color:var(--bad)">Listas sin pasar</div>
-      <div class="lista">${pendientes.map((s) => itemSesion(s, `<div class="s">${fechaCorta(s.fecha)}</div>`, s.actividad, cuentaAlumnos(cuenta(s)))).join("")}</div>`;
+      <div class="lista">${pendientes.map((s) => itemSesion(s, `<div class="s">${fechaCorta(s.fecha)}</div>`, s.actividad, derecha(s))).join("")}</div>`;
   }
   if (ultimas.length) {
     html += `<div class="seccion" style="color:var(--ok)">Últimos días</div>
-      <div class="lista">${ultimas.map((s) => itemSesion(s, chips(s), `${s.actividad} · ${fechaCorta(s.fecha)}`, cuentaAlumnos(cuenta(s)), false)).join("")}</div>`;
+      <div class="lista">${ultimas.map((s) => itemSesion(s, chips(s), `${s.actividad} · ${fechaCorta(s.fecha)}`, derecha(s), false)).join("")}</div>`;
   }
   if (!proximas.length) html += vacio("No hay sesiones próximas. Créalas en Actividades.");
   let fechaActual = "";
@@ -126,7 +138,7 @@ async function agenda(main, _p, ctx) {
       html += `<div class="seccion ${esHoy(s.fecha) ? "hoy" : ""}">${esHoy(s.fecha) ? "Hoy · " : ""}${fechaLarga(s.fecha)}</div><div class="lista">`;
       abierto = true;
     }
-    html += itemSesion(s, chips(s), s.actividad, cuentaAlumnos(cuenta(s)));
+    html += itemSesion(s, chips(s), s.actividad, derecha(s));
   }
   if (abierto) html += `</div>`;
   main.innerHTML = html;
@@ -144,7 +156,7 @@ async function lista(main, s, ctx) {
     supabase.from("inscripcion").select("dni_alumno, alumno(nombre, notas_medicas)").eq("actividad", s.actividad),
     filtro(supabase.from("asistencia").select("*")),
     filtro(supabase.from("ejercicio").select("*")).order("nombre"),
-    filtro(supabase.from("sesion").select("objetivos")).maybeSingle(),
+    filtro(supabase.from("sesion").select("objetivos, estado")).maybeSingle(),
   ]);
   if (ins.error) throw ins.error;
   const objetivos = ses.data?.objetivos || "";
@@ -157,6 +169,8 @@ async function lista(main, s, ctx) {
     estado[a.dni] = { real: p?.asistencia_real ?? !(p?.asistencia_prevista === false), just: p?.justificacion_falta || "" };
   }
   const yaPasada = (asis.data || []).some((a) => a.asistencia_real !== null);
+  const estadoSesion = estadoDe(ses.data || {}, yaPasada);
+  const cancelada = estadoSesion === "cancelada";
 
   const pintarResumen = () => {
     const pres = alumnos.filter((a) => estado[a.dni].real).length;
@@ -165,6 +179,10 @@ async function lista(main, s, ctx) {
   };
 
   main.innerHTML = `
+    <div class="card estado-card">${ESTADOS[estadoSesion]}<span style="flex:1"></span>
+      ${cancelada ? `<button id="reactivar" class="btn small soft">↺ Reactivar sesión</button>`
+                  : `<button id="cancelar-ses" class="btn small danger">✗ Cancelar sesión</button>`}</div>
+    ${cancelada ? `<div class="card muted">Esta sesión está cancelada: no hace falta pasar lista. Si se vuelve a hacer, pulsa «Reactivar sesión».</div>` : ""}
     <div class="card obj-card">
       <h2>🎯 Objetivos <button id="obj-editar" class="btn small soft">Editar</button></h2>
       <div id="obj-ver">${listaObjetivos(objetivos)}</div>
@@ -173,13 +191,15 @@ async function lista(main, s, ctx) {
         <div class="fila"><button type="button" id="obj-cancelar" class="btn ghost">Cancelar</button><button class="btn primary">Guardar</button></div>
       </form>
     </div>
+    <div class="${cancelada ? "hidden" : "bloque-lista"}">
     <div class="resumen">
       <div class="card"><b id="res-pres">0</b><span>Presentes</span></div>
       <div class="card"><b id="res-aus">0</b><span>Ausentes</span></div>
       <div class="card"><b>${Object.values(previa).filter((p) => p.asistencia_prevista === false).length}</b><span>Avisos familia</span></div>
     </div>
     ${yaPasada ? `<span class="chip ok" style="align-self:flex-start">✓ Lista ya guardada · puedes corregirla</span>` : ""}
-    <div class="seccion">Alumnos (${alumnos.length})</div>
+    <div class="cab-alumnos"><div class="seccion" style="margin:0 .25rem">Alumnos (${alumnos.length})</div>
+      ${alumnos.length ? `<button id="todos-presentes" class="btn small soft">✓ Todos presentes</button>` : ""}</div>
     <div class="lista">${alumnos.length ? alumnos.map((a) => {
       const p = previa[a.dni];
       return `<div class="alumno" data-dni="${esc(a.dni)}">
@@ -191,6 +211,7 @@ async function lista(main, s, ctx) {
       </div>`;
     }).join("") : vacio("No hay alumnos inscritos en esta actividad.")}</div>
     ${alumnos.length ? `<div class="sticky-bottom"><button id="guardar" class="btn primary block">Guardar lista</button></div>` : ""}
+    </div>
 
     <div class="seccion">Ejercicios de la sesión</div>
     <div class="lista" id="ejercicios">${(ejs.data || []).length ? ejs.data.map((e) => `
@@ -206,9 +227,11 @@ async function lista(main, s, ctx) {
         <label>Material<input name="material" /></label>
         <label>Descripción<textarea name="descripcion"></textarea></label>
         <button class="btn soft block">Añadir</button>
-      </form></details>`;
+      </form></details>
+    <button id="guardar-plantilla" class="btn ghost block">📋 Guardar como plantilla</button>`;
 
   // Interacción de la lista
+  const pintores = {};
   for (const el of $$(".alumno", main)) {
     const dni = el.dataset.dni;
     const pintar = () => {
@@ -216,11 +239,49 @@ async function lista(main, s, ctx) {
       $$(".segmento button", el).forEach((b) => b.classList.toggle("on", (b.dataset.v === "1") === r));
       $(".just", el).classList.toggle("hidden", r);
     };
+    pintores[dni] = pintar;
     $$(".segmento button", el).forEach((b) => b.addEventListener("click", () => { estado[dni].real = b.dataset.v === "1"; pintar(); pintarResumen(); }));
     $(".just", el).addEventListener("input", (e) => { estado[dni].just = e.target.value; });
     pintar();
   }
   if (alumnos.length) pintarResumen();
+
+  // Todos presentes (menos los que la familia avisó que no vendrían)
+  $("#todos-presentes")?.addEventListener("click", () => {
+    let avisados = 0;
+    for (const a of alumnos) {
+      if (previa[a.dni]?.asistencia_prevista === false) { avisados++; continue; }
+      estado[a.dni].real = true;
+      pintores[a.dni]();
+    }
+    pintarResumen();
+    toast(avisados ? `Todos presentes, salvo ${avisados} avisado${avisados > 1 ? "s" : ""} por la familia` : "Todos marcados como presentes");
+  });
+
+  // Cancelar / reactivar la sesión
+  const cambiarEstado = async (nuevo, msg) => {
+    const { error } = await filtro(supabase.from("sesion").update({ estado: nuevo }));
+    if (error) return toast(errorTexto(error), "error");
+    toast(msg);
+    ctx.recargar();
+  };
+  $("#cancelar-ses")?.addEventListener("click", () => {
+    if (confirm("¿Cancelar esta sesión?")) cambiarEstado("cancelada", "Sesión cancelada");
+  });
+  $("#reactivar")?.addEventListener("click", () => cambiarEstado(yaPasada ? "realizada" : "programada", "Sesión reactivada"));
+
+  // Guardar como plantilla (objetivos + ejercicios de esta sesión)
+  $("#guardar-plantilla").addEventListener("click", async () => {
+    const nombre = prompt("Nombre de la plantilla (por ejemplo «Entrenamiento de pases»):", "");
+    if (!nombre || !nombre.trim()) return;
+    const ejercicios = (ejs.data || []).map(({ nombre, duracion_min, nivel_dificultad, material, descripcion }) =>
+      ({ nombre, duracion_min, nivel_dificultad, material, descripcion }));
+    const { error } = await supabase.from("plantilla_sesion").upsert(
+      { actividad: s.actividad, nombre: nombre.trim(), objetivos: objetivos || null, ejercicios },
+      { onConflict: "actividad,nombre" });
+    if (error) return toast(errorTexto(error), "error");
+    toast(`Plantilla «${nombre.trim()}» guardada ✓`);
+  });
 
   $("#guardar")?.addEventListener("click", async (e) => {
     e.target.disabled = true;
@@ -232,6 +293,8 @@ async function lista(main, s, ctx) {
     const { error } = await supabase.from("asistencia").upsert(filas, { onConflict: "dni_alumno,actividad,fecha,hora" });
     e.target.disabled = false;
     if (error) return toast(errorTexto(error), "error");
+    // Al pasar lista, la sesión queda como realizada
+    await filtro(supabase.from("sesion").update({ estado: "realizada" }));
     toast("Lista guardada ✓");
     ctx.recargar();
   });
@@ -298,13 +361,22 @@ async function sesiones(main, _p, ctx) {
 }
 
 async function actividad(main, { actividad: act }, ctx) {
-  const [info, ses, ins] = await Promise.all([
+  const [info, ses, ins, pls] = await Promise.all([
     supabase.from("actividad_extra").select("*").eq("nombre", act).single(),
-    supabase.from("sesion").select("actividad, fecha, hora, objetivos").eq("actividad", act).order("fecha").order("hora"),
+    supabase.from("sesion").select("actividad, fecha, hora, objetivos, estado").eq("actividad", act).order("fecha").order("hora"),
     supabase.from("inscripcion").select("alumno(nombre)").eq("actividad", act),
+    supabase.from("plantilla_sesion").select("*").eq("actividad", act).order("nombre"),
   ]);
   if (info.error) throw info.error;
   ctx.titulo(act, [info.data.horario, info.data.lugar].filter(Boolean).join(" · "));
+  const plantillas = pls.data || [];
+  for (const s of ses.data) s._estado = estadoDe(s);
+  const conEstado = (s) => `${lineaObjetivos(s)}<div class="chips" style="margin-top:.35rem">${ESTADOS[s._estado]}</div>`;
+  const resumenPlantilla = (p) => {
+    const o = separarObjetivos(p.objetivos).length, e = p.ejercicios.length;
+    const min = p.ejercicios.reduce((t, x) => t + (Number(x.duracion_min) || 0), 0);
+    return [`${o} objetivo${o === 1 ? "" : "s"}`, `${e} ejercicio${e === 1 ? "" : "s"}`, min ? `${min} min` : ""].filter(Boolean).join(" · ");
+  };
   const hoy = hoyISO();
   const futuras = ses.data.filter((s) => s.fecha >= hoy);
   const pasadas = ses.data.filter((s) => s.fecha < hoy).reverse().slice(0, 8);
@@ -313,31 +385,70 @@ async function actividad(main, { actividad: act }, ctx) {
   main.innerHTML = `
     <details class="card" ${futuras.length ? "" : "open"}><summary><b>＋ Programar sesiones</b></summary>
       <form id="form-ses" class="form" style="margin-top:.8rem">
+        ${plantillas.length ? `<label>📋 Usar plantilla<select name="plantilla"><option value="">— Sin plantilla —</option>${
+          plantillas.map((p, i) => `<option value="${i}">${esc(p.nombre)}</option>`).join("")}</select></label>` : ""}
         <div class="fila"><label>Fecha<input name="fecha" type="date" required value="${hoy}" /></label>
           <label>Hora<input name="hora" type="time" required value="${ultimaHora}" /></label></div>
         <label>Repetir cada semana<select name="semanas">${[1, 2, 4, 8, 12].map((n) => `<option value="${n}">${n === 1 ? "Solo este día" : `Durante ${n} semanas`}</option>`).join("")}</select></label>
         <label>🎯 Objetivos de la sesión<textarea name="objetivos" rows="2" placeholder="Uno por línea. Ej.: Mejorar el pase corto"></textarea></label>
         <label>Representación gráfica (enlace, opcional)<input name="representacion_grafica" type="url" placeholder="https://…" /></label>
-        <button class="btn primary block">Crear</button>
+        <div id="nota-plantilla" class="muted hidden" style="font-size:.85rem"></div>
+        <button id="btn-crear" class="btn primary block">Crear</button>
       </form></details>
     <div class="seccion">Próximas sesiones (${futuras.length})</div>
-    <div class="lista">${futuras.length ? futuras.map((s) => itemSesion(s, lineaObjetivos(s), fechaLarga(s.fecha))).join("") : vacio("No hay sesiones programadas.")}</div>
-    ${pasadas.length ? `<div class="seccion">Últimas sesiones</div><div class="lista">${pasadas.map((s) => itemSesion(s, lineaObjetivos(s), fechaLarga(s.fecha))).join("")}</div>` : ""}
+    <div class="lista">${futuras.length ? futuras.map((s) => itemSesion(s, conEstado(s), fechaLarga(s.fecha))).join("") : vacio("No hay sesiones programadas.")}</div>
+    ${pasadas.length ? `<div class="seccion">Últimas sesiones</div><div class="lista">${pasadas.map((s) => itemSesion(s, conEstado(s), fechaLarga(s.fecha))).join("")}</div>` : ""}
+    <div class="seccion">Plantillas (${plantillas.length})</div>
+    <div class="lista">${plantillas.length ? plantillas.map((p, i) => `
+      <div class="item"><div class="main"><div class="t">${esc(p.nombre)}</div><div class="s">${esc(resumenPlantilla(p))}</div></div>
+        <button class="btn small danger" data-borrar-pl="${i}">Borrar</button></div>`).join("")
+      : vacio("Aún no hay plantillas. Entra en una sesión y pulsa «Guardar como plantilla».")}</div>
     <div class="seccion">Inscritos (${ins.data.length})</div>
     <div class="card chips">${ins.data.map((i) => `<span class="chip gris">${esc(i.alumno.nombre)}</span>`).join("") || "<span class='muted'>Nadie inscrito</span>"}</div>`;
 
   enlazarSesiones(main, ctx);
-  $("#form-ses").addEventListener("submit", async (e) => {
+  const form = $("#form-ses");
+  const plantillaElegida = () => plantillas[form.elements.plantilla?.value] || null;
+  const actualizarForm = () => {
+    const n = Number(form.elements.semanas.value), p = plantillaElegida();
+    $("#btn-crear").textContent = n > 1 ? `Crear ${n} sesiones` : "Crear";
+    const nota = $("#nota-plantilla");
+    nota.classList.toggle("hidden", !p?.ejercicios.length);
+    if (p?.ejercicios.length) nota.textContent = `Se añadirán ${p.ejercicios.length} ejercicio${p.ejercicios.length > 1 ? "s" : ""} de la plantilla a cada sesión.`;
+  };
+  form.elements.semanas.addEventListener("change", actualizarForm);
+  form.elements.plantilla?.addEventListener("change", () => {
+    const p = plantillaElegida();
+    form.elements.objetivos.value = p?.objetivos || "";
+    actualizarForm();
+  });
+
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const f = Object.fromEntries(new FormData(e.target));
+    const f = Object.fromEntries(new FormData(form));
+    const p = plantillaElegida();
     const filas = Array.from({ length: Number(f.semanas) }, (_, i) => ({
       actividad: act, fecha: sumarDias(f.fecha, i * 7), hora: f.hora, representacion_grafica: f.representacion_grafica || null,
       objetivos: f.objetivos.trim() || null }));
     const { error } = await supabase.from("sesion").upsert(filas, { onConflict: "actividad,fecha,hora", ignoreDuplicates: true });
     if (error) return toast(errorTexto(error), "error");
+    if (p?.ejercicios.length) {
+      const ejercicios = filas.flatMap((s) => p.ejercicios.map((x) => ({ ...x, actividad: s.actividad, fecha: s.fecha, hora: s.hora })));
+      const r = await supabase.from("ejercicio").upsert(ejercicios, { onConflict: "actividad,fecha,hora,nombre", ignoreDuplicates: true });
+      if (r.error) return toast(errorTexto(r.error), "error");
+    }
     toast(filas.length > 1 ? `${filas.length} sesiones creadas` : "Sesión creada");
     ctx.recargar();
   });
+
+  $$("[data-borrar-pl]", main).forEach((b) => b.addEventListener("click", async () => {
+    const p = plantillas[b.dataset.borrarPl];
+    if (!confirm(`¿Borrar la plantilla «${p.nombre}»? Las sesiones ya creadas no cambian.`)) return;
+    const { error } = await supabase.from("plantilla_sesion").delete().match({ actividad: act, nombre: p.nombre });
+    if (error) return toast(errorTexto(error), "error");
+    toast("Plantilla borrada");
+    ctx.recargar();
+  }));
 }
 
 // ---------------------------------------------------------------------
