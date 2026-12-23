@@ -4,15 +4,17 @@
       "id": "emx6dzjaghpj",
       "nombre": "AVISO",
       "atributos": [
+        "Código aviso",
         "fecha y hora",
-        "dni monitor/a",
+        "DNI monitor/a",
         "asunto"
       ],
       "clave": [
-        "fecha y hora",
-        "dni monitor/a"
+        "Código aviso"
       ],
-      "foranea": [],
+      "foranea": [
+        "DNI monitor/a"
+      ],
       "x": 280,
       "y": 65
     },
@@ -20,9 +22,9 @@
       "id": "emx6dzjqoxi2",
       "nombre": "MONITOR/A",
       "atributos": [
+        "DNI",
         "nombre",
         "nº teléfono",
-        "DNI",
         "horario",
         "email"
       ],
@@ -37,22 +39,26 @@
       "id": "emx6dzk5cvl8",
       "nombre": "EJERCICIO/TAREA",
       "atributos": [
+        "Actividad",
+        "Fecha",
+        "Hora",
         "nombre",
         "duración",
         "nivel de dificultad",
         "material",
-        "descripción",
-        "actividad",
-        "fecha",
-        "hora"
+        "descripción"
       ],
       "clave": [
-        "actividad",
-        "fecha",
-        "hora",
+        "Actividad",
+        "Fecha",
+        "Hora",
         "nombre"
       ],
-      "foranea": [],
+      "foranea": [
+        "Actividad",
+        "Fecha",
+        "Hora"
+      ],
       "x": 123,
       "y": 492
     },
@@ -60,8 +66,8 @@
       "id": "emx6fy885onn",
       "nombre": "TUTOR LEGAL",
       "atributos": [
-        "Nombre",
         "DNI",
+        "Nombre",
         "Nº teléfono",
         "Email"
       ],
@@ -102,12 +108,12 @@
       "id": "emx6fymubjl8",
       "nombre": "ACTI. EXTRA",
       "atributos": [
-        "nombre",
+        "Actividad",
         "horario",
         "lugar"
       ],
       "clave": [
-        "nombre"
+        "Actividad"
       ],
       "foranea": [],
       "x": 537,
@@ -133,7 +139,9 @@
         "Fecha",
         "Hora"
       ],
-      "foranea": [],
+      "foranea": [
+        "Actividad"
+      ],
       "x": 573,
       "y": 666
     },
@@ -150,7 +158,9 @@
         "Actividad",
         "Nombre"
       ],
-      "foranea": [],
+      "foranea": [
+        "Actividad"
+      ],
       "x": 150,
       "y": 860
     }
@@ -160,17 +170,18 @@
       "id": "rmx6fzoic5il",
       "nombre": "recibe",
       "atributos": [
-        "Fecha y hora",
+        "Código aviso",
         "DNI tutor legal",
-        "DNI monitor/a",
         "Estado leído/no leído"
       ],
       "clave": [
-        "Fecha y hora",
-        "DNI tutor legal",
-        "DNI monitor/a"
+        "Código aviso",
+        "DNI tutor legal"
       ],
-      "foranea": [],
+      "foranea": [
+        "Código aviso",
+        "DNI tutor legal"
+      ],
       "x": 503,
       "y": 65,
       "conexiones": [
@@ -207,7 +218,10 @@
         "DNI tutor legal",
         "DNI alumno"
       ],
-      "foranea": [],
+      "foranea": [
+        "DNI tutor legal",
+        "DNI alumno"
+      ],
       "x": 965,
       "y": 65,
       "conexiones": [
@@ -290,14 +304,17 @@
       "id": "rmx6g1bsfoji",
       "nombre": "se inscribe",
       "atributos": [
-        "DNI alumno",
-        "actividad extraescolar"
+        "DNI",
+        "Actividad"
       ],
       "clave": [
-        "DNI alumno",
-        "actividad extraescolar"
+        "DNI",
+        "Actividad"
       ],
-      "foranea": [],
+      "foranea": [
+        "DNI",
+        "Actividad"
+      ],
       "x": 710,
       "y": 245,
       "conexiones": [
@@ -317,14 +334,17 @@
       "id": "rmx6gh6drb27",
       "nombre": "imparte",
       "atributos": [
-        "DNI monitor/a",
-        "actividad extraescolar"
+        "DNI",
+        "Actividad"
       ],
       "clave": [
-        "DNI monitor/a",
-        "actividad extraescolar"
+        "DNI",
+        "Actividad"
       ],
-      "foranea": [],
+      "foranea": [
+        "DNI",
+        "Actividad"
+      ],
       "x": 287,
       "y": 369,
       "conexiones": [
@@ -344,7 +364,7 @@
       "id": "rmx6hsn7dz8d",
       "nombre": "asiste",
       "atributos": [
-        "DNI alumno",
+        "DNI",
         "Actividad",
         "Fecha",
         "Hora",
@@ -354,12 +374,17 @@
         "Justificación de la falta (monitor)"
       ],
       "clave": [
-        "DNI alumno",
+        "DNI",
         "Actividad",
         "Fecha",
         "Hora"
       ],
-      "foranea": [],
+      "foranea": [
+        "DNI",
+        "Actividad",
+        "Fecha",
+        "Hora"
+      ],
       "x": 980,
       "y": 666,
       "conexiones": [
@@ -392,7 +417,7 @@
         {
           "entidad": "emx7plantill",
           "cardinalidad": "N",
-          "obligatoria": false
+          "obligatoria": true
         }
       ]
     }
